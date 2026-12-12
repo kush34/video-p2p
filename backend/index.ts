@@ -4,22 +4,76 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import http from 'http';
 
+interface UserState {
+  code: string;
+  email: string;
+  mic: boolean;
+  cam: boolean;
+  screen: boolean;
+}
+
+interface MediaStatePayload {
+  mic?: boolean;
+  cam?: boolean;
+  screen?: boolean;
+}
+
+interface PeerMediaState {
+  email: string;
+  mic: boolean;
+  cam: boolean;
+  screen: boolean;
+}
+
+interface PeerLeftPayload {
+  email: string;
+}
+
+// WebRTC offer/answer/candidate payloads are opaque to the signaling server;
+// they are relayed to peers unchanged.
+type SessionDescription = unknown;
+type IceCandidate = unknown;
+
+interface ClientToServerEvents {
+  enter: (email: string, code: string) => void;
+  offer: (offer: SessionDescription, code: string) => void;
+  answer: (answer: SessionDescription, code: string) => void;
+  'new-offer': (offer: SessionDescription, code: string) => void;
+  'new-answer': (answer: SessionDescription, code: string) => void;
+  icecandidate: (candidate: IceCandidate, code: string) => void;
+  'media-state': (payload: MediaStatePayload) => void;
+  endcall: (code: string) => void;
+  'leave-room': (code: string) => void;
+}
+
+interface ServerToClientEvents {
+  enter: (email: string, code: string) => void;
+  offer: (offer: SessionDescription) => void;
+  answer: (answer: SessionDescription) => void;
+  'new-offer': (offer: SessionDescription) => void;
+  'new-answer': (answer: SessionDescription) => void;
+  icecandidate: (candidate: IceCandidate) => void;
+  'peer-media-state': (state: PeerMediaState) => void;
+  endcall: () => void;
+  'peer-left': (payload: PeerLeftPayload) => void;
+}
+
 const app = express();
 app.use(cors({ origin: process.env.Frontend_URL, credentials: true }));
 
 const server = http.createServer(app);
-const io = new Server(server, {
+const io = new Server<ClientToServerEvents, ServerToClientEvents>(server, {
   cors: { origin: process.env.Frontend_URL, credentials: true },
 });
 
 // socket.id -> { code, email, mic, cam, screen }
-const userState = new Map();
+const userState = new Map<string, UserState>();
 
 io.on('connection', (socket) => {
   console.log(`connected: ${socket.id}`);
 
   socket.on('enter', (email, code) => {
-    socket.join(code);
+    void socket.join(code);
     userState.set(socket.id, { code, email, mic: true, cam: true, screen: false });
     console.log(`${email} joined ${code}`);
     socket.to(code).emit('enter', email, code);
