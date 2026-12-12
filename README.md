@@ -14,7 +14,7 @@ Video-P2P is a lightweight, browser-based video conferencing application designe
 ## Technologies Used
 
 - **Frontend**: React, Tailwind CSS
-- **Backend**: Node.js, Express
+- **Backend**: Node.js, Express, TypeScript
 - **Signaling Server**: Socket.IO for WebRTC signaling
 - **WebRTC**: For peer-to-peer media and data exchange
 
@@ -54,13 +54,15 @@ Video-P2P is a lightweight, browser-based video conferencing application designe
 
 4. Start the application:
    ```bash
-   # Start backend server
+   # Start backend server (compiles TypeScript and runs the build,
+   # or use `npm run dev` for watch mode with automatic restarts)
    cd backend
+   npm run build
    npm start
 
    # Start frontend development server
    cd ../frontend
-   npm start
+   npm run dev
    ```
 
 5. Access the application in your browser at `http://localhost:3000`.
@@ -69,7 +71,7 @@ Video-P2P is a lightweight, browser-based video conferencing application designe
 
 ```
 video-p2p/
-├── backend/       # Node.js server and signaling logic
+├── backend/       # TypeScript Node.js server and signaling logic
 ├── frontend/      # React application
 └── README.md      # Project documentation
 ```
