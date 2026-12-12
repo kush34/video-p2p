@@ -4,16 +4,78 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import http from 'http';
 
+// ── Shared types ────────────────────────────────────────────────────────────
+
+interface UserState {
+  code: string;
+  email: string;
+  mic: boolean;
+  cam: boolean;
+  screen: boolean;
+}
+
+/** Only the keys that changed need to be sent for a media-state update. */
+type MediaStatePatch = Partial<Pick<UserState, 'mic' | 'cam' | 'screen'>>;
+
+interface PeerMediaState {
+  email: string;
+  mic: boolean;
+  cam: boolean;
+  screen: boolean;
+}
+
+/** Minimal structural SDP shape relayed between peers. */
+interface SessionDescription {
+  type: string;
+  sdp?: string;
+}
+
+/** Minimal structural ICE candidate shape relayed between peers. */
+interface IceCandidate {
+  candidate: string;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+  usernameFragment?: string | null;
+}
+
+interface ClientToServerEvents {
+  enter: (email: string, code: string) => void;
+  offer: (offer: SessionDescription, code: string) => void;
+  answer: (answer: SessionDescription, code: string) => void;
+  'new-offer': (offer: SessionDescription, code: string) => void;
+  'new-answer': (answer: SessionDescription, code: string) => void;
+  icecandidate: (candidate: IceCandidate, code: string) => void;
+  'media-state': (payload: MediaStatePatch) => void;
+  endcall: (code: string) => void;
+  'leave-room': (code: string) => void;
+}
+
+interface ServerToClientEvents {
+  enter: (email: string, code: string) => void;
+  offer: (offer: SessionDescription) => void;
+  answer: (answer: SessionDescription) => void;
+  'new-offer': (offer: SessionDescription) => void;
+  'new-answer': (answer: SessionDescription) => void;
+  icecandidate: (candidate: IceCandidate) => void;
+  'peer-media-state': (state: PeerMediaState) => void;
+  endcall: () => void;
+  'peer-left': (payload: { email: string }) => void;
+}
+
+// ── App ─────────────────────────────────────────────────────────────────────
+
 const app = express();
-app.use(cors({ origin: process.env.Frontend_URL, credentials: true }));
+const frontendUrl = process.env.Frontend_URL;
+
+app.use(cors({ origin: frontendUrl, credentials: true }));
 
 const server = http.createServer(app);
-const io = new Server(server, {
-  cors: { origin: process.env.Frontend_URL, credentials: true },
+const io = new Server<ClientToServerEvents, ServerToClientEvents>(server, {
+  cors: { origin: frontendUrl, credentials: true },
 });
 
 // socket.id -> { code, email, mic, cam, screen }
-const userState = new Map();
+const userState = new Map<string, UserState>();
 
 io.on('connection', (socket) => {
   console.log(`connected: ${socket.id}`);
@@ -47,7 +109,7 @@ io.on('connection', (socket) => {
   });
 
   // ── End call ────────────────────────────────────────────────────────────
-  const doLeave = () => {
+  const doLeave = (): void => {
     const state = userState.get(socket.id);
     if (state) {
       socket.to(state.code).emit('endcall');
