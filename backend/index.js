@@ -1,16 +1,20 @@
-import express from 'express';
 import 'dotenv/config';
-import { Server } from 'socket.io';
-import cors from 'cors';
 import http from 'http';
+import { Server } from 'socket.io';
+import { createApp } from './app.js';
+import { socketAuth } from './middleware/socketAuth.js';
+import { initializeUserStore } from './store/users.js';
 
-const app = express();
-app.use(cors({ origin: process.env.Frontend_URL, credentials: true }));
+const app = createApp();
 
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: process.env.Frontend_URL, credentials: true },
 });
+
+// Authenticate sockets that present a token; anonymous sockets are allowed
+// unless SOCKET_AUTH_REQUIRED=true.
+io.use(socketAuth);
 
 // socket.id -> { code, email, mic, cam, screen }
 const userState = new Map();
@@ -81,4 +85,19 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(3000, () => console.log('Listening on 3000'));
+const PORT = Number(process.env.PORT) || 3000;
+
+async function start() {
+  try {
+    await initializeUserStore();
+  } catch (err) {
+    console.error('[auth] failed to initialize user store:', err.message);
+    process.exit(1);
+  }
+
+  server.listen(PORT, () => console.log(`Listening on ${PORT}`));
+}
+
+start();
+
+export { app, server, io };

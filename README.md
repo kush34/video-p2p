@@ -14,7 +14,7 @@ Video-P2P is a lightweight, browser-based video conferencing application designe
 ## Technologies Used
 
 - **Frontend**: React, Tailwind CSS
-- **Backend**: Node.js, Express
+- **Backend**: Node.js, Express, JWT authentication
 - **Signaling Server**: Socket.IO for WebRTC signaling
 - **WebRTC**: For peer-to-peer media and data exchange
 
@@ -46,10 +46,18 @@ Video-P2P is a lightweight, browser-based video conferencing application designe
    ```
 
 3. Set up environment variables:
-   - Create a `.env` file in the `backend` folder with the following:
+   - Copy `backend/.env.sample` to `backend/.env` and adjust it:
      ```env
-     PORT=5000
+     PORT=3000
+     Frontend_URL=http://localhost:5173
+     JWT_SECRET=replace-with-a-long-random-string
+     JWT_EXPIRES_IN=1h
+     # Optional: seed users into the in-memory store on startup
+     DEMO_EMAIL=user@example.com
+     DEMO_PASSWORD=change-me
      ```
+   - `JWT_SECRET` is required in production; in development a random
+     per-process secret is used when it is unset.
    - (Optional) Add TURN server credentials if needed.
 
 4. Start the application:
@@ -64,6 +72,67 @@ Video-P2P is a lightweight, browser-based video conferencing application designe
    ```
 
 5. Access the application in your browser at `http://localhost:3000`.
+
+## Authentication
+
+Users are kept in an in-memory store (`backend/store/users.js`) and passwords
+are hashed with bcrypt. Seed accounts with the `AUTH_USERS` JSON array or the
+`DEMO_EMAIL` / `DEMO_PASSWORD` variables. Swap `store/users.js` for a database
+implementation when persistence is needed.
+
+### `POST /api/auth/login`
+
+Request:
+
+```json
+{ "email": "user@example.com", "password": "change-me" }
+```
+
+Success (`200`):
+
+```json
+{
+  "token": "<jwt>",
+  "tokenType": "Bearer",
+  "expiresIn": "1h",
+  "user": { "id": "<uuid>", "email": "user@example.com", "name": "Demo User" }
+}
+```
+
+Invalid credentials return `401` with a generic `{ "error": "Invalid email or password" }`.
+
+### `GET /api/auth/me` (protected)
+
+Send the token in the `Authorization` header:
+
+```bash
+curl http://localhost:3000/api/auth/me -H "Authorization: Bearer <jwt>"
+```
+
+Returns `{ "user": { ... } }` or `401` when the token is missing, invalid or expired.
+
+### Protecting routes
+
+Apply the middleware to any router or route that needs authentication:
+
+```js
+import { requireAuth } from './middleware/auth.js';
+
+app.use('/api/private', requireAuth, privateRouter);
+```
+
+### Socket.IO auth
+
+Sockets may send `io(url, { auth: { token } })`. Authenticated sockets get
+`socket.user`; anonymous connections are still allowed unless
+`SOCKET_AUTH_REQUIRED=true` is set.
+
+### Tests
+
+```bash
+cd backend
+npm test
+```
 
 ## Folder Structure
 
