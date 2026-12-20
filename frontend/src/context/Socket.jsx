@@ -209,6 +209,8 @@ export const SocketProvider = ({ children }) => {
       });
     };
 
+    const onValidationError=({message})=>pushNotification(message||'Invalid request','info');
+
     const onPeerLeft=({email:pe})=>{
       pushNotification(`${pe} left the call`,'leave');
       setPeerStates(prev=>{ const n={...prev}; delete n[pe]; return n; });
@@ -217,10 +219,12 @@ export const SocketProvider = ({ children }) => {
     socket.on('enter',onEnter); socket.on('offer',onOffer); socket.on('answer',onAnswer);
     socket.on('icecandidate',onIce); socket.on('new-offer',onNewOffer); socket.on('new-answer',onNewAnswer);
     socket.on('endcall',onEndCall); socket.on('peer-media-state',onPeerMediaState); socket.on('peer-left',onPeerLeft);
+    socket.on('validation-error',onValidationError);
     return()=>{
       socket.off('enter',onEnter); socket.off('offer',onOffer); socket.off('answer',onAnswer);
       socket.off('icecandidate',onIce); socket.off('new-offer',onNewOffer); socket.off('new-answer',onNewAnswer);
       socket.off('endcall',onEndCall); socket.off('peer-media-state',onPeerMediaState); socket.off('peer-left',onPeerLeft);
+      socket.off('validation-error',onValidationError);
     };
   },[makeCall,answerCall,setAnswer,handleSDPUpdate,updatedSDPAnswer,cleanupCall,pushNotification]);
 
