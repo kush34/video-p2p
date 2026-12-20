@@ -65,6 +65,21 @@ Video-P2P is a lightweight, browser-based video conferencing application designe
 
 5. Access the application in your browser at `http://localhost:3000`.
 
+### Input validation
+
+All Socket.IO payloads are validated on the backend with [Zod](https://zod.dev)
+before they reach any handler (`backend/validation/schemas.js`):
+
+- strings are trimmed, emails lower-cased, and every field is length-limited
+- room codes are restricted to letters, numbers, `.`, `_` and `-`
+- media flags must be real booleans; unknown keys (e.g. `email`, `code`) are rejected
+- SDP is limited to 100 KB and ICE fields are type/size checked
+- signaling is only relayed for the room the socket actually joined
+- invalid payloads never reach the handler; the client receives a generic
+  `validation-error` event and details are logged server-side
+
+Run the validation tests with `cd backend && npm test`.
+
 ## Folder Structure
 
 ```
